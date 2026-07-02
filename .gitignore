@@ -1,0 +1,9 @@
+node_modules
+dist
+
+# stray duplicate of design/ left from the original handoff download
+design_handoff_mission_control_portfolio/
+.env
+.env.local
+*.local
+.DS_Store

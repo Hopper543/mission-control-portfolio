@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    html, body { margin:0; padding:0; background:#0A0B0D; }
+    ::selection { background:rgba(255,176,0,0.3); }
+    ::-webkit-scrollbar { width:10px; height:10px; }
+    ::-webkit-scrollbar-track { background:#0A0B0D; }
+    ::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.12); border-radius:5px; }
+    input::placeholder, textarea::placeholder { color:rgba(242,240,235,0.28); }
+    @keyframes blurIn { from { opacity:0; filter:blur(12px); transform:translateY(10px); } to { opacity:1; filter:blur(0); transform:none; } }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+    @keyframes dotPulse { 0%, 100% { opacity:1; box-shadow:0 0 8px 2px rgba(255,176,0,0.5); } 50% { opacity:0.4; box-shadow:0 0 2px 0 rgba(255,176,0,0.2); } }
+    @keyframes greenPulse { 0%, 100% { opacity:1; box-shadow:0 0 8px 2px rgba(74,222,128,0.45); } 50% { opacity:0.4; box-shadow:0 0 2px 0 rgba(74,222,128,0.15); } }
+    @keyframes caretBlink { 0%, 49% { opacity:1; } 50%, 100% { opacity:0; } }
+    @keyframes shake { 0%, 100% { transform:translate(0,0); } 20% { transform:translate(-3px,1px); } 45% { transform:translate(3px,-1px); } 70% { transform:translate(-2px,-1px); } 90% { transform:translate(2px,1px); } }
+    @keyframes thrustFlicker { from { transform:scaleY(1); opacity:0.85; } to { transform:scaleY(0.65); opacity:0.55; } }
+    @keyframes flameFlicker { 0%, 100% { transform:translateX(-50%) scaleY(1) scaleX(1); opacity:0.95; } 30% { transform:translateX(-50%) scaleY(1.25) scaleX(0.85); opacity:1; } 60% { transform:translateX(-50%) scaleY(0.9) scaleX(1.1); opacity:0.85; } }
+    @keyframes puffL { from { opacity:0.55; transform:translate(0,0) scale(0.4); } to { opacity:0; transform:translate(-90px,-14px) scale(1.9); } }
+    @keyframes puffR { from { opacity:0.55; transform:translate(0,0) scale(0.4); } to { opacity:0; transform:translate(90px,-14px) scale(1.9); } }
+    @keyframes igniteGlow { 0% { opacity:0; transform:scale(0.4); } 15% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(1.7); } }
+    @keyframes pageArrive { from { transform:translateY(55vh); opacity:0.3; } to { transform:translateY(0); opacity:1; } }
+    [data-reveal] { opacity:0; translate:0 18px; transition:opacity .65s ease, translate .65s ease; }
+    [data-reveal="on"] { opacity:1; translate:0 0; }
+    @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } [data-reveal] { opacity:1 !important; translate:0 0 !important; } }
+  </style>
+</helmet>
+
+<div style="min-height:100vh; background:#0A0B0D; color:#F2F0EB; font-family:'Space Grotesk',sans-serif; display:flex; flex-direction:column;">
+
+  <!-- STARFIELD -->
+  <canvas ref="{{ starRef }}" aria-hidden="true" style="position:fixed; inset:0; z-index:0; pointer-events:none;"></canvas>
+
+  <!-- PERSISTENT ROCKET (progress indicator) -->
+  <div aria-hidden="true" style="{{ rocketStyle }}">
+    <svg width="46" height="100" viewBox="0 0 34 74" fill="none">
+      <path d="M17 0 C22 8 25 16 25 26 L25 48 L9 48 L9 26 C9 16 12 8 17 0 Z" fill="#F2F0EB"></path>
+      <circle cx="17" cy="24" r="4.5" fill="#0A0B0D"></circle>
+      <circle cx="17" cy="24" r="3" fill="#FFB000" opacity="0.85"></circle>
+      <path d="M9 36 L1 52 L9 50 Z" fill="#FFB000"></path>
+      <path d="M25 36 L33 52 L25 50 Z" fill="#FFB000"></path>
+      <path d="M13 48 L21 48 L19 54 L15 54 Z" fill="#6B6B6B"></path>
+      <path d="M17 54 C20 58 20 64 17 72 C14 64 14 58 17 54 Z" fill="#FFB000" style="transform-origin:17px 54px; animation:thrustFlicker 0.18s ease-in-out infinite alternate;"></path>
+    </svg>
+  </div>
+
+  <!-- LAUNCH SEQUENCE OVERLAY -->
+  <sc-if value="{{ launching }}" hint-placeholder-val="{{ false }}">
+    <div data-screen-label="Launch Sequence" style="{{ launchOverlayStyle }}">
+      <div style="font-family:'JetBrains Mono',monospace; font-size:13px; line-height:2; color:rgba(242,240,235,0.7); min-width:340px; margin-bottom:36px;">
+        <sc-for list="{{ bootLines }}" as="line" hint-placeholder-count="1">
+          <div style="display:flex; gap:12px;"><span style="color:#FFB000;">&gt;</span><span>{{ line }}</span></div>
+        </sc-for>
+      </div>
+      <div style="font-family:'JetBrains Mono',monospace; font-size:56px; font-weight:600; color:#FFB000; min-height:72px; letter-spacing:0.08em; text-shadow:0 0 28px rgba(255,176,0,0.5);">{{ countdownText }}</div>
+      <div style="position:absolute; bottom:0; left:0; right:0; height:300px; display:flex; justify-content:center;" aria-hidden="true">
+        <div style="position:relative; width:320px;">
+          <!-- ignition ground flash -->
+          <sc-if value="{{ launchRocketOn }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute; bottom:-10px; left:50%; margin-left:-160px; width:320px; height:150px; background:radial-gradient(ellipse at 50% 100%, rgba(255,246,216,0.85) 0%, rgba(255,176,0,0.55) 30%, rgba(255,107,53,0.25) 55%, transparent 75%); animation:igniteGlow 1.3s ease-out both; pointer-events:none;"></div>
+            <!-- smoke burst -->
+            <div style="position:absolute; bottom:34px; left:50%; width:16px; height:16px; margin-left:-30px; border-radius:50%; background:rgba(242,240,235,0.3); filter:blur(5px); animation:puffL 1.2s ease-out both;"></div>
+            <div style="position:absolute; bottom:40px; left:50%; width:22px; height:22px; margin-left:-16px; border-radius:50%; background:rgba(242,240,235,0.25); filter:blur(6px); animation:puffL 1.45s ease-out 0.06s both;"></div>
+            <div style="position:absolute; bottom:30px; left:50%; width:14px; height:14px; margin-left:-40px; border-radius:50%; background:rgba(255,200,90,0.3); filter:blur(4px); animation:puffL 1s ease-out 0.12s both;"></div>
+            <div style="position:absolute; bottom:36px; left:50%; width:18px; height:18px; margin-left:14px; border-radius:50%; background:rgba(242,240,235,0.3); filter:blur(5px); animation:puffR 1.25s ease-out both;"></div>
+            <div style="position:absolute; bottom:42px; left:50%; width:24px; height:24px; margin-left:0px; border-radius:50%; background:rgba(242,240,235,0.22); filter:blur(7px); animation:puffR 1.5s ease-out 0.08s both;"></div>
+            <div style="position:absolute; bottom:30px; left:50%; width:14px; height:14px; margin-left:26px; border-radius:50%; background:rgba(255,200,90,0.3); filter:blur(4px); animation:puffR 1.05s ease-out 0.14s both;"></div>
+          </sc-if>
+          <!-- rocket -->
+          <div style="position:absolute; bottom:42px; left:50%; transform:translate(-50%, 0) translateY({{ launchRocketY }}); transition:transform 1.6s cubic-bezier(0.5,0,0.75,0.35); filter:drop-shadow(0 0 18px rgba(255,176,0,0.45));">
+            <svg width="96" height="192" viewBox="0 0 34 68" fill="none" style="display:block;">
+              <path d="M17 0 C22 8 25 16 25 26 L25 48 L9 48 L9 26 C9 16 12 8 17 0 Z" fill="#F2F0EB"></path>
+              <circle cx="17" cy="24" r="4.5" fill="#0A0B0D"></circle>
+              <circle cx="17" cy="24" r="3" fill="#FFB000" opacity="0.85"></circle>
+              <path d="M9 36 L1 52 L9 50 Z" fill="#FFB000"></path>
+              <path d="M25 36 L33 52 L25 50 Z" fill="#FFB000"></path>
+              <path d="M13 48 L21 48 L19 54 L15 54 Z" fill="#6B6B6B"></path>
+            </svg>
+            <!-- main engine flame (appears at ignition) -->
+            <sc-if value="{{ launchRocketOn }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute; top:100%; left:50%; margin-top:-44px; transform:translateX(-50%); width:42px; height:134px; transform-origin:50% 0; background:linear-gradient(to bottom, #FFF6D8 0%, #FFB000 35%, rgba(255,107,53,0.75) 65%, rgba(255,107,53,0) 100%); border-radius:50% 50% 50% 50% / 30% 30% 70% 70%; filter:blur(2px); animation:flameFlicker 0.12s linear infinite;"></div>
+              <div style="position:absolute; top:100%; left:50%; margin-top:-42px; transform:translateX(-50%); width:17px; height:74px; transform-origin:50% 0; background:linear-gradient(to bottom, #FFFFFF 0%, #FFF6D8 45%, rgba(255,246,216,0) 100%); border-radius:50% 50% 50% 50% / 30% 30% 70% 70%; filter:blur(1px); animation:flameFlicker 0.09s linear infinite;"></div>
+            </sc-if>
+          </div>
+          <!-- launchpad -->
+          <div style="position:absolute; bottom:36px; left:60px; right:60px; height:4px; background:rgba(255,255,255,0.3);"></div>
+          <div style="position:absolute; bottom:0; left:104px; width:4px; height:36px; background:rgba(255,255,255,0.18); transform:skewX(16deg);"></div>
+          <div style="position:absolute; bottom:0; right:104px; width:4px; height:36px; background:rgba(255,255,255,0.18); transform:skewX(-16deg);"></div>
+          <div style="position:absolute; bottom:36px; left:44px; width:4px; height:178px; background:rgba(255,255,255,0.12);"></div>
+          <div style="position:absolute; bottom:208px; left:44px; width:56px; height:3px; background:rgba(255,255,255,0.12);"></div>
+          <div style="position:absolute; bottom:140px; left:44px; width:44px; height:3px; background:rgba(255,255,255,0.09);"></div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- CONSOLE NAV BAR -->
+  <header style="position:fixed; top:0; left:0; right:0; z-index:100;">
+    <div style="position:absolute; inset:0; background:rgba(10,11,13,0.8); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom:1px solid rgba(255,255,255,0.07); opacity:{{ navBgOpacity }}; transition:opacity 0.35s;"></div>
+    <nav aria-label="Primary" style="position:relative; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:0 28px; height:60px; font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.06em;">
+      <div style="display:flex; align-items:center; gap:28px; flex-wrap:wrap;">
+        <button onClick="{{ goHome }}" style="background:none; border:none; cursor:pointer; padding:0; color:#F2F0EB; font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; letter-spacing:0.1em;">KV<span style="color:#FFB000;">//</span>MISSION CONTROL</button>
+        <sc-if value="{{ isDesktop }}" hint-placeholder-val="{{ true }}">
+          <button onClick="{{ goMissions }}" style="background:none; border:none; cursor:pointer; padding:2px 0; color:rgba(242,240,235,0.55); font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.08em; border-bottom:1px solid transparent; transition:color 0.2s, border-color 0.2s;" style-hover="color:#F2F0EB; border-bottom:1px solid #FFB000;">01 // MISSIONS</button>
+          <button onClick="{{ goCrew }}" style="background:none; border:none; cursor:pointer; padding:2px 0; color:rgba(242,240,235,0.55); font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.08em; border-bottom:1px solid transparent; transition:color 0.2s, border-color 0.2s;" style-hover="color:#F2F0EB; border-bottom:1px solid #FFB000;">02 // CREW</button>
+          <button onClick="{{ goTransmit }}" style="background:none; border:none; cursor:pointer; padding:2px 0; color:rgba(242,240,235,0.55); font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.08em; border-bottom:1px solid transparent; transition:color 0.2s, border-color 0.2s;" style-hover="color:#F2F0EB; border-bottom:1px solid #FFB000;">03 // TRANSMIT</button>
+        </sc-if>
+      </div>
+      <div style="display:flex; align-items:center; gap:18px;">
+        <sc-if value="{{ isDesktop }}" hint-placeholder-val="{{ true }}">
+          <span aria-hidden="true" style="color:rgba(242,240,235,0.55);">{{ clock }}</span>
+        </sc-if>
+        <span role="status" style="display:flex; align-items:center; gap:8px; color:rgba(242,240,235,0.55);">
+          <span style="width:7px; height:7px; border-radius:50%; background:#FFB000; animation:dotPulse 2.2s ease-in-out infinite;"></span>
+          <span>{{ statusLabel }}</span>
+        </span>
+        <sc-if value="{{ isMobile }}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{ toggleMenu }}" aria-expanded="{{ menuOpen }}" aria-label="Menu" style="background:rgba(15,17,20,0.9); border:1px solid rgba(255,255,255,0.15); border-radius:999px; cursor:pointer; padding:8px 16px; color:#F2F0EB; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.12em;">{{ menuLabel }}</button>
+        </sc-if>
+      </div>
+    </nav>
+    <sc-if value="{{ isMobile }}" hint-placeholder-val="{{ false }}">
+      <div style="position:relative; display:grid; grid-template-rows:{{ menuRows }}; transition:grid-template-rows 0.35s ease; background:rgba(10,11,13,0.92); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom:{{ menuBorder }};">
+        <div style="overflow:hidden;">
+          <div style="display:flex; flex-direction:column; padding:8px 28px 20px; gap:4px; font-family:'JetBrains Mono',monospace;">
+            <button onClick="{{ goMissions }}" style="background:none; border:none; cursor:pointer; text-align:left; padding:12px 0; color:rgba(242,240,235,0.75); font-family:'JetBrains Mono',monospace; font-size:14px; letter-spacing:0.1em; border-bottom:1px solid rgba(255,255,255,0.07);">01 // MISSIONS</button>
+            <button onClick="{{ goCrew }}" style="background:none; border:none; cursor:pointer; text-align:left; padding:12px 0; color:rgba(242,240,235,0.75); font-family:'JetBrains Mono',monospace; font-size:14px; letter-spacing:0.1em; border-bottom:1px solid rgba(255,255,255,0.07);">02 // CREW</button>
+            <button onClick="{{ goTransmit }}" style="background:none; border:none; cursor:pointer; text-align:left; padding:12px 0; color:rgba(242,240,235,0.75); font-family:'JetBrains Mono',monospace; font-size:14px; letter-spacing:0.1em; border-bottom:1px solid rgba(255,255,255,0.07);">03 // TRANSMIT</button>
+            <span style="padding-top:14px; font-size:11px; letter-spacing:0.08em; color:rgba(242,240,235,0.35);">{{ clock }}</span>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+  </header>
+
+  <main style="flex:1; position:relative; z-index:1;">
+
+  <!-- ============ PAGE: MISSION CONTROL (HOME) ============ -->
+  <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+
+    <section data-screen-label="Home — Hero Telemetry" style="position:relative; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; justify-content:center; padding:120px 28px 64px; overflow:hidden;">
+      <sc-if value="{{ showTexture }}" hint-placeholder-val="{{ true }}">
+        <div aria-hidden="true" style="position:absolute; inset:0; background-image:radial-gradient(rgba(255,255,255,0.055) 1px, transparent 1px); background-size:26px 26px; pointer-events:none;"></div>
+      </sc-if>
+      <sc-if value="{{ heroVisible }}" hint-placeholder-val="{{ true }}">
+      <div style="position:relative; max-width:1200px; margin:0 auto; width:100%; display:flex; flex-direction:column; gap:48px; animation:pageArrive 1.4s cubic-bezier(0.22,1,0.36,1) both;">
+        <div>
+          <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:rgba(242,240,235,0.35); margin-bottom:24px; animation:fadeUp 0.5s ease both;">// MISSION CONTROL — BENGALURU, IN</div>
+          <h1 style="margin:0; font-size:clamp(44px, 8.5vw, 112px); line-height:1.02; font-weight:600; letter-spacing:-0.03em; display:flex; flex-wrap:wrap; column-gap:0.28em;">
+            <span style="animation:blurIn 0.7s ease 0.05s both;">Y.</span>
+            <span style="animation:blurIn 0.7s ease 0.15s both;">Kedar</span>
+            <span style="animation:blurIn 0.7s ease 0.25s both;">Vijay</span>
+            <span style="animation:blurIn 0.7s ease 0.35s both; color:#FFB000;">Reddy</span>
+          </h1>
+          <div style="margin-top:22px; font-family:'JetBrains Mono',monospace; font-size:clamp(13px, 1.6vw, 16px); letter-spacing:0.08em; color:rgba(242,240,235,0.6); min-height:1.6em;">
+            <span>{{ tagline }}</span><span aria-hidden="true" style="display:inline-block; width:8px; height:1.1em; background:#FFB000; margin-left:6px; vertical-align:text-bottom; animation:caretBlink 1s step-end infinite;"></span>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;" aria-label="Live telemetry">
+          <div style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px 22px; animation:fadeUp 0.6s ease 0.7s both;">
+            <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.16em; color:rgba(242,240,235,0.35);">GH REPOSITORIES</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:40px; font-weight:600; color:#F2F0EB; margin:10px 0 6px;">{{ reposText }}</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.1em; color:rgba(242,240,235,0.35);">{{ ghSub }}</div>
+          </div>
+          <div style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px 22px; animation:fadeUp 0.6s ease 0.8s both;">
+            <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.16em; color:rgba(242,240,235,0.35);">LEETCODE SOLVED</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:40px; font-weight:600; color:#F2F0EB; margin:10px 0 6px;">{{ solvedText }}</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.1em; color:rgba(242,240,235,0.35);">{{ lcSub }}</div>
+          </div>
+          <div style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px 22px; animation:fadeUp 0.6s ease 0.9s both;">
+            <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.16em; color:rgba(242,240,235,0.35);">LATEST COMMIT</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:15px; line-height:1.5; color:#F2F0EB; margin:12px 0 8px; min-height:44px; overflow:hidden;">{{ commitMsg }}</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.1em; color:rgba(242,240,235,0.35);">{{ commitDate }}</div>
+          </div>
+          <div style="border:1px solid rgba(255,176,0,0.35); background:rgba(255,176,0,0.05); padding:20px 22px; animation:fadeUp 0.6s ease 1s both;">
+            <div style="display:flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.16em; color:#FFB000;">
+              <span style="width:6px; height:6px; border-radius:50%; background:#FFB000; animation:dotPulse 2.2s ease-in-out infinite;"></span>
+              <span>CURRENT MISSION</span>
+            </div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:15px; line-height:1.5; color:#F2F0EB; margin:12px 0 8px;">BAH 2026 — TEMPORAL FRAME INTERPOLATION</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.1em; color:rgba(255,176,0,0.6);">TEAM LEAD // TERMINAL VELOCITY</div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+    </section>
+
+    <section data-screen-label="Home — Systems Grid" style="padding:96px 28px; border-top:1px solid rgba(255,255,255,0.06);">
+      <div style="max-width:1200px; margin:0 auto;">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:rgba(242,240,235,0.35); margin-bottom:12px;">// SYSTEMS</div>
+        <h2 style="margin:0 0 40px; font-size:clamp(28px,3.5vw,44px); font-weight:600; letter-spacing:-0.02em;">Onboard capabilities</h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px;">
+          <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:24px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.16em; color:rgba(242,240,235,0.35);">SYS.01 — LANGUAGES</span>
+              <span style="width:7px; height:7px; border-radius:50%; background:#4ADE80; animation:greenPulse 2.6s ease-in-out infinite;"></span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; font-size:15px; color:rgba(242,240,235,0.85);">
+              <span>Python</span><span>JavaScript / TypeScript</span><span>C</span><span>SQL</span>
+            </div>
+          </div>
+          <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:24px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.16em; color:rgba(242,240,235,0.35);">SYS.02 — ML / AI</span>
+              <span style="width:7px; height:7px; border-radius:50%; background:#FFB000; animation:dotPulse 2.6s ease-in-out infinite;"></span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; font-size:15px; color:rgba(242,240,235,0.85);">
+              <span>PyTorch</span><span>OpenCV</span><span>scikit-learn</span><span>Surrogate modeling</span>
+            </div>
+          </div>
+          <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:24px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.16em; color:rgba(242,240,235,0.35);">SYS.03 — TOOLS</span>
+              <span style="width:7px; height:7px; border-radius:50%; background:#4ADE80; animation:greenPulse 2.6s ease-in-out infinite;"></span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; font-size:15px; color:rgba(242,240,235,0.85);">
+              <span>Git / GitHub</span><span>Linux</span><span>React + Node.js</span><span>Claude (agentic dev)</span>
+            </div>
+          </div>
+          <div data-reveal="off" style="border:1px solid rgba(255,176,0,0.25); background:rgba(15,17,20,0.7); padding:24px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.16em; color:#FFB000;">SYS.04 — IN TRAINING</span>
+              <span style="width:7px; height:7px; border-radius:50%; background:#FFB000; animation:dotPulse 2.6s ease-in-out infinite;"></span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; font-size:15px; color:rgba(242,240,235,0.85);">
+              <span>ML specialization (summer '26)</span><span>Deep learning for vision</span><span>Model deployment</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section data-screen-label="Home — Mission Preview" style="padding:96px 28px 120px; border-top:1px solid rgba(255,255,255,0.06);">
+      <div style="max-width:1200px; margin:0 auto;">
+        <div style="display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:40px;">
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:rgba(242,240,235,0.35); margin-bottom:12px;">// MISSION ARCHIVE</div>
+            <h2 style="margin:0; font-size:clamp(28px,3.5vw,44px); font-weight:600; letter-spacing:-0.02em;">Featured missions</h2>
+          </div>
+          <button onClick="{{ goMissions }}" style="background:none; border:none; cursor:pointer; padding:2px 0; color:#FFB000; font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.1em; border-bottom:1px solid transparent;" style-hover="border-bottom:1px solid #FFB000;">FULL LOG →</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:14px;">
+          <div onClick="{{ openBah }}" role="link" tabIndex="0" data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:26px; cursor:pointer; transition:transform 0.25s, border-color 0.25s, opacity 0.65s ease, translate 0.65s ease; display:flex; flex-direction:column; gap:14px;" style-hover="transform:translateY(-4px); border-color:rgba(255,176,0,0.55);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">TV-01 // TERMINAL VELOCITY</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.1em; color:#FFB000; border:1px solid rgba(255,176,0,0.4); padding:3px 8px;">IN PROGRESS</span>
+            </div>
+            <div style="font-size:21px; font-weight:600; letter-spacing:-0.01em;">Satellite Temporal Frame Interpolation</div>
+            <div style="font-size:14px; line-height:1.6; color:rgba(242,240,235,0.55);">Synthesizing intermediate frames between geostationary satellite captures — ISRO BAH 2026, team lead.</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:auto; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.45);">
+              <span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">PYTHON</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">PYTORCH</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">REMOTE SENSING</span>
+            </div>
+          </div>
+          <div onClick="{{ openAging }}" role="link" tabIndex="0" data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:26px; cursor:pointer; transition:transform 0.25s, border-color 0.25s, opacity 0.65s ease, translate 0.65s ease; display:flex; flex-direction:column; gap:14px;" style-hover="transform:translateY(-4px); border-color:rgba(255,176,0,0.55);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">SG-01 // SURROGATE</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.1em; color:#4ADE80; border:1px solid rgba(74,222,128,0.4); padding:3px 8px;">COMPLETE</span>
+            </div>
+            <div style="font-size:21px; font-weight:600; letter-spacing:-0.01em;">Aging-Prediction Surrogate Model</div>
+            <div style="font-size:14px; line-height:1.6; color:rgba(242,240,235,0.55);">Research paper — an ML surrogate that predicts silicon aging for edge-AI scheduling decisions.</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:auto; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.45);">
+              <span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">PYTHON</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">SCIKIT-LEARN</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">EDGE AI</span>
+            </div>
+          </div>
+          <div onClick="{{ openFarm }}" role="link" tabIndex="0" data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:26px; cursor:pointer; transition:transform 0.25s, border-color 0.25s, opacity 0.65s ease, translate 0.65s ease; display:flex; flex-direction:column; gap:14px;" style-hover="transform:translateY(-4px); border-color:rgba(255,176,0,0.55);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">AG-01 // GREENFIELD</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.1em; color:#4ADE80; border:1px solid rgba(74,222,128,0.4); padding:3px 8px;">COMPLETE</span>
+            </div>
+            <div style="font-size:21px; font-weight:600; letter-spacing:-0.01em;">Sustainable Farming Assistant</div>
+            <div style="font-size:14px; line-height:1.6; color:rgba(242,240,235,0.55);">Full-stack app helping small farms make sustainable crop decisions — conceived in semester 2, shipped mid-2025.</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:auto; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.45);">
+              <span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">REACT</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">NODE.JS</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">CLAUDE API</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </sc-if>
+
+  <!-- ============ PAGE: MISSION LOG ============ -->
+  <sc-if value="{{ isMissions }}" hint-placeholder-val="{{ false }}">
+    <section data-screen-label="Mission Log" style="padding:140px 28px 120px; min-height:100vh; min-height:100dvh;">
+      <div style="max-width:1000px; margin:0 auto; animation:fadeUp 0.4s ease both;">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:rgba(242,240,235,0.35); margin-bottom:12px;">01 // MISSION LOG</div>
+        <h1 style="margin:0 0 48px; font-size:clamp(34px,5vw,64px); font-weight:600; letter-spacing:-0.025em;">All missions</h1>
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div onClick="{{ openBah }}" role="link" tabIndex="0" data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:26px 28px; cursor:pointer; transition:transform 0.25s, border-color 0.25s, opacity 0.65s ease, translate 0.65s ease; display:flex; flex-direction:column; gap:12px;" style-hover="transform:translateY(-3px); border-color:rgba(255,176,0,0.55);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">TV-01 // TERMINAL VELOCITY — 2026, ACTIVE</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.1em; color:#FFB000; border:1px solid rgba(255,176,0,0.4); padding:3px 8px;">IN PROGRESS</span>
+            </div>
+            <div style="font-size:24px; font-weight:600; letter-spacing:-0.01em;">Satellite Temporal Frame Interpolation</div>
+            <div style="font-size:14px; line-height:1.6; color:rgba(242,240,235,0.55); max-width:640px;">Increase the effective temporal resolution of geostationary satellite imagery by synthesizing the frames between captures. ISRO Bharatiya Antariksh Hackathon 2026 — leading team Terminal Velocity.</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.45);">
+              <span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">PYTHON</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">PYTORCH</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">OPENCV</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">REMOTE SENSING</span>
+            </div>
+          </div>
+          <div onClick="{{ openAging }}" role="link" tabIndex="0" data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:26px 28px; cursor:pointer; transition:transform 0.25s, border-color 0.25s, opacity 0.65s ease, translate 0.65s ease; display:flex; flex-direction:column; gap:12px;" style-hover="transform:translateY(-3px); border-color:rgba(255,176,0,0.55);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">SG-01 // SURROGATE — 2025, PAPER</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.1em; color:#4ADE80; border:1px solid rgba(74,222,128,0.4); padding:3px 8px;">COMPLETE</span>
+            </div>
+            <div style="font-size:24px; font-weight:600; letter-spacing:-0.01em;">Aging-Prediction Surrogate Model</div>
+            <div style="font-size:14px; line-height:1.6; color:rgba(242,240,235,0.55); max-width:640px;">An ML surrogate that predicts per-core silicon aging fast enough for runtime edge-AI scheduling — replacing physical models too slow to consult on-device.</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.45);">
+              <span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">PYTHON</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">SCIKIT-LEARN</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">EDGE AI</span>
+            </div>
+          </div>
+          <div onClick="{{ openFarm }}" role="link" tabIndex="0" data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:26px 28px; cursor:pointer; transition:transform 0.25s, border-color 0.25s, opacity 0.65s ease, translate 0.65s ease; display:flex; flex-direction:column; gap:12px;" style-hover="transform:translateY(-3px); border-color:rgba(255,176,0,0.55);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">AG-01 // GREENFIELD — 2025</span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.1em; color:#4ADE80; border:1px solid rgba(74,222,128,0.4); padding:3px 8px;">COMPLETE</span>
+            </div>
+            <div style="font-size:24px; font-weight:600; letter-spacing:-0.01em;">Sustainable Farming Assistant</div>
+            <div style="font-size:14px; line-height:1.6; color:rgba(242,240,235,0.55); max-width:640px;">Full-stack app helping small farms make sustainable crop decisions. Conceived as a 2nd-semester project, built and shipped June 2025.</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.45);">
+              <span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">REACT</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">NODE.JS</span><span style="border:1px solid rgba(255,255,255,0.12); padding:3px 8px;">CLAUDE API</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </sc-if>
+
+  <!-- ============ PAGE: MISSION DETAIL — BAH ============ -->
+  <sc-if value="{{ isBah }}" hint-placeholder-val="{{ false }}">
+    <section data-screen-label="Mission Detail — Terminal Velocity" style="padding:140px 28px 120px; min-height:100vh; min-height:100dvh;">
+      <article style="max-width:860px; margin:0 auto; animation:fadeUp 0.4s ease both;">
+        <button onClick="{{ goMissions }}" style="background:none; border:none; cursor:pointer; padding:0 0 32px; color:rgba(242,240,235,0.45); font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.1em;" style-hover="color:#FFB000;">← 01 // MISSION LOG</button>
+        <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.16em; color:rgba(242,240,235,0.35); margin-bottom:14px;">TV-01 // TERMINAL VELOCITY</div>
+        <h1 style="margin:0 0 20px; font-size:clamp(32px,4.5vw,56px); font-weight:600; letter-spacing:-0.025em; line-height:1.08;">Satellite Temporal Frame Interpolation</h1>
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:48px; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.1em;">
+          <span style="color:#FFB000; border:1px solid rgba(255,176,0,0.4); padding:4px 10px;">IN PROGRESS</span>
+          <span style="color:rgba(242,240,235,0.45);">2026 — SUBMISSION PHASE</span>
+          <span style="color:rgba(242,240,235,0.45);">ROLE: TEAM LEAD</span>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:44px;">
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">01 // BRIEFING</div>
+            <p style="margin:0; font-size:17px; line-height:1.75; color:rgba(242,240,235,0.8);">Geostationary weather satellites capture imagery at fixed intervals — everything that happens between captures is lost. For fast-evolving systems like convective storms, that gap matters. The ISRO Bharatiya Antariksh Hackathon 2026 challenge: synthesize the missing intermediate frames, increasing effective temporal resolution without new hardware in orbit.</p>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">02 // APPROACH</div>
+            <ul style="margin:0; padding-left:20px; font-size:16px; line-height:1.9; color:rgba(242,240,235,0.8);">
+              <li>Leading team <strong>Terminal Velocity</strong> — owning architecture decisions and the evaluation protocol.</li>
+              <li>Motion-aware deep interpolation rather than naive frame blending — cloud systems move, they don't crossfade.</li>
+              <li>Evaluation against held-out real frames using PSNR / SSIM, so quality claims are measurable, not visual vibes.</li>
+              <li>Pipeline built to handle large multi-band satellite frames without exhausting memory.</li>
+            </ul>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:16px;">03 // TELEMETRY</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px;">
+              <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px;">
+                <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">PSNR</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:36px; font-weight:600; margin:8px 0 4px;">—</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:#FFB000;">AWAITING FINAL RUN</div>
+              </div>
+              <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px;">
+                <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">SSIM</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:36px; font-weight:600; margin:8px 0 4px;">—</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:#FFB000;">AWAITING FINAL RUN</div>
+              </div>
+              <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px;">
+                <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">PHASE</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:22px; font-weight:600; margin:14px 0 4px;">SUBMISSION</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.35);">BAH 2026</div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">04 // LOG</div>
+            <p style="margin:0; font-size:16px; line-height:1.75; color:rgba(242,240,235,0.65);">The hard part isn't the model — it's leading a team while the pipeline is still moving. Keeping four people unblocked, deciding what's good enough to freeze, and resisting the urge to rewrite everything a week before submission. Final metrics land here once the run completes.</p>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">05 // LINKS</div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+              <a href="https://github.com/Hopper543" target="_blank" rel="noopener" style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.1em; color:#F2F0EB; text-decoration:none; border:1px solid rgba(255,255,255,0.15); padding:10px 18px; transition:border-color 0.2s, color 0.2s;" style-hover="border-color:#FFB000; color:#FFB000;">GITHUB ↗</a>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </sc-if>
+
+  <!-- ============ PAGE: MISSION DETAIL — AGING ============ -->
+  <sc-if value="{{ isAging }}" hint-placeholder-val="{{ false }}">
+    <section data-screen-label="Mission Detail — Surrogate" style="padding:140px 28px 120px; min-height:100vh; min-height:100dvh;">
+      <article style="max-width:860px; margin:0 auto; animation:fadeUp 0.4s ease both;">
+        <button onClick="{{ goMissions }}" style="background:none; border:none; cursor:pointer; padding:0 0 32px; color:rgba(242,240,235,0.45); font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.1em;" style-hover="color:#FFB000;">← 01 // MISSION LOG</button>
+        <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.16em; color:rgba(242,240,235,0.35); margin-bottom:14px;">SG-01 // SURROGATE</div>
+        <h1 style="margin:0 0 20px; font-size:clamp(32px,4.5vw,56px); font-weight:600; letter-spacing:-0.025em; line-height:1.08;">Aging-Prediction Surrogate Model</h1>
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:48px; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.1em;">
+          <span style="color:#4ADE80; border:1px solid rgba(74,222,128,0.4); padding:4px 10px;">COMPLETE</span>
+          <span style="color:rgba(242,240,235,0.45);">2025 — RESEARCH PAPER</span>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:44px;">
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">01 // BRIEFING</div>
+            <p style="margin:0; font-size:17px; line-height:1.75; color:rgba(242,240,235,0.8);">Silicon degrades — and cores under heavier thermal and voltage stress degrade faster. An edge-AI scheduler that knows how each core is aging can spread wear and extend device lifetime. The problem: physical aging models are far too slow to consult at runtime. The fix: train an ML surrogate that approximates them at a fraction of the cost.</p>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">02 // APPROACH</div>
+            <ul style="margin:0; padding-left:20px; font-size:16px; line-height:1.9; color:rgba(242,240,235,0.8);">
+              <li><strong>By-core train/test split</strong> — the model is evaluated on cores it never saw during training, so results measure generalization, not memorization.</li>
+              <li><strong>Noise injection</strong> into training data — forcing the model to learn the aging trend instead of curve-fitting to simulator artifacts.</li>
+              <li>Kept the model deliberately lightweight so it's actually usable inside a runtime scheduling loop.</li>
+            </ul>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:16px;">03 // TELEMETRY</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px;">
+              <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px;">
+                <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">PREDICTION ERROR</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:36px; font-weight:600; margin:8px 0 4px;">—</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:#FFB000;">FIGURES PENDING</div>
+              </div>
+              <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px;">
+                <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">VS PHYSICAL MODEL</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:36px; font-weight:600; margin:8px 0 4px;">—</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:#FFB000;">FIGURES PENDING</div>
+              </div>
+              <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px;">
+                <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">EVAL PROTOCOL</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:22px; font-weight:600; margin:14px 0 4px;">BY-CORE</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.35);">UNSEEN-CORE SPLIT</div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">04 // LOG</div>
+            <p style="margin:0; font-size:16px; line-height:1.75; color:rgba(242,240,235,0.65);">The hardest part was proving the model generalized rather than just scoring well. Both defining decisions — the by-core split and noise injection — came from distrusting my own early results. Numbers that look too good usually are.</p>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">05 // LINKS</div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+              <a href="https://github.com/Hopper543" target="_blank" rel="noopener" style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.1em; color:#F2F0EB; text-decoration:none; border:1px solid rgba(255,255,255,0.15); padding:10px 18px; transition:border-color 0.2s, color 0.2s;" style-hover="border-color:#FFB000; color:#FFB000;">GITHUB ↗</a>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </sc-if>
+
+  <!-- ============ PAGE: MISSION DETAIL — FARM ============ -->
+  <sc-if value="{{ isFarm }}" hint-placeholder-val="{{ false }}">
+    <section data-screen-label="Mission Detail — Greenfield" style="padding:140px 28px 120px; min-height:100vh; min-height:100dvh;">
+      <article style="max-width:860px; margin:0 auto; animation:fadeUp 0.4s ease both;">
+        <button onClick="{{ goMissions }}" style="background:none; border:none; cursor:pointer; padding:0 0 32px; color:rgba(242,240,235,0.45); font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.1em;" style-hover="color:#FFB000;">← 01 // MISSION LOG</button>
+        <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.16em; color:rgba(242,240,235,0.35); margin-bottom:14px;">AG-01 // GREENFIELD</div>
+        <h1 style="margin:0 0 20px; font-size:clamp(32px,4.5vw,56px); font-weight:600; letter-spacing:-0.025em; line-height:1.08;">Sustainable Farming Assistant</h1>
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:48px; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.1em;">
+          <span style="color:#4ADE80; border:1px solid rgba(74,222,128,0.4); padding:4px 10px;">COMPLETE</span>
+          <span style="color:rgba(242,240,235,0.45);">2025 — FULL-STACK APP</span>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:44px;">
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">01 // BRIEFING</div>
+            <p style="margin:0; font-size:17px; line-height:1.75; color:rgba(242,240,235,0.8);">Small farms make high-stakes decisions — what to plant, when, how to keep soil healthy — with little decision support. Conceived as a 2nd-semester project: an assistant that turns sustainable-farming guidance into something a farmer can actually act on.</p>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">02 // APPROACH</div>
+            <ul style="margin:0; padding-left:20px; font-size:16px; line-height:1.9; color:rgba(242,240,235,0.8);">
+              <li>Full-stack build — React front end, Node.js back end — my first end-to-end shipped app.</li>
+              <li>Claude API as the reasoning layer for personalized crop and sustainability guidance.</li>
+              <li>Built with an agentic dev workflow (Claude as pair programmer) — from concept to working app in one summer sprint.</li>
+            </ul>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:16px;">03 // TELEMETRY</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px;">
+              <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px;">
+                <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">CONCEIVED</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:28px; font-weight:600; margin:10px 0 4px;">2025.01</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.35);">SEMESTER 2</div>
+              </div>
+              <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px;">
+                <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">SHIPPED</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:28px; font-weight:600; margin:10px 0 4px;">2025.06</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.35);">ONE SUMMER SPRINT</div>
+              </div>
+              <div data-reveal="off" style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:20px;">
+                <div style="font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; color:rgba(242,240,235,0.35);">STACK</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:22px; font-weight:600; margin:14px 0 4px;">FULL-STACK</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.08em; color:rgba(242,240,235,0.35);">REACT + NODE + CLAUDE</div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">04 // LOG</div>
+            <p style="margin:0; font-size:16px; line-height:1.75; color:rgba(242,240,235,0.65);">First full ship taught me scoping: the feature list I wrote in January would have taken a year. Cutting it down to what one person could actually finish — and finishing it — was worth more than any single technical lesson.</p>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:14px;">05 // LINKS</div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+              <a href="https://github.com/Hopper543" target="_blank" rel="noopener" style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.1em; color:#F2F0EB; text-decoration:none; border:1px solid rgba(255,255,255,0.15); padding:10px 18px; transition:border-color 0.2s, color 0.2s;" style-hover="border-color:#FFB000; color:#FFB000;">GITHUB ↗</a>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </sc-if>
+
+  <!-- ============ PAGE: CREW ============ -->
+  <sc-if value="{{ isCrew }}" hint-placeholder-val="{{ false }}">
+    <section data-screen-label="Crew — About" style="padding:140px 28px 120px; min-height:100vh; min-height:100dvh;">
+      <div style="max-width:860px; margin:0 auto; animation:fadeUp 0.4s ease both;">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:rgba(242,240,235,0.35); margin-bottom:12px;">02 // CREW MANIFEST</div>
+        <h1 style="margin:0 0 48px; font-size:clamp(34px,5vw,64px); font-weight:600; letter-spacing:-0.025em;">About the operator</h1>
+
+        <div style="display:flex; gap:36px; align-items:flex-start; flex-wrap:wrap; margin-bottom:72px;">
+          <x-import component-from-global-scope="image-slot" from="./image-slot.js" id="crew-avatar" shape="circle" placeholder="Drop your photo" style="width:150px; height:150px; flex-shrink:0; border:1px solid rgba(255,255,255,0.12);" hint-size="150px,150px"></x-import>
+          <div style="flex:1; min-width:280px;">
+            <p style="margin:0 0 18px; font-size:17px; line-height:1.75; color:rgba(242,240,235,0.8);">I'm a CS student at Amrita who gets obsessed with understanding the <em>why</em> behind things — I'll never just take someone's word for it. I love challenges, especially ones that force me to learn something new, and I pour myself into solving them thoroughly.</p>
+            <p style="margin:0; font-size:17px; line-height:1.75; color:rgba(242,240,235,0.8);">I naturally gravitate toward leading teams — driven by solving problems collaboratively and pushing everyone to do their best work. Outside of code, you'll find me in wildlife sanctuaries with a camera, chasing light and animal behavior.</p>
+          </div>
+        </div>
+
+        <div style="margin-bottom:72px;">
+          <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:28px;">// TRAINING LOG</div>
+          <div style="display:flex; flex-direction:column; border-top:1px solid rgba(255,255,255,0.08);">
+            <div data-reveal="off" style="display:flex; gap:24px; padding:16px 0; border-bottom:1px solid rgba(255,255,255,0.08); align-items:baseline;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.08em; color:rgba(242,240,235,0.35); width:96px; flex-shrink:0;">2024.08</span>
+              <span style="font-size:15px; color:rgba(242,240,235,0.85);">Started CSE @ Amrita, Bengaluru</span>
+            </div>
+            <div data-reveal="off" style="display:flex; gap:24px; padding:16px 0; border-bottom:1px solid rgba(255,255,255,0.08); align-items:baseline;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.08em; color:rgba(242,240,235,0.35); width:96px; flex-shrink:0;">2025.01</span>
+              <span style="font-size:15px; color:rgba(242,240,235,0.85);">Conceptualized Sustainable Farming Assistant (2nd-semester project)</span>
+            </div>
+            <div data-reveal="off" style="display:flex; gap:24px; padding:16px 0; border-bottom:1px solid rgba(255,255,255,0.08); align-items:baseline;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.08em; color:rgba(242,240,235,0.35); width:96px; flex-shrink:0;">2025.06</span>
+              <span style="font-size:15px; color:rgba(242,240,235,0.85);">Built and shipped Sustainable Farming Assistant (with Claude)</span>
+            </div>
+            <div data-reveal="off" style="display:flex; gap:24px; padding:16px 0; border-bottom:1px solid rgba(255,255,255,0.08); align-items:baseline;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.08em; color:rgba(242,240,235,0.35); width:96px; flex-shrink:0;">2026.06</span>
+              <span style="font-size:15px; color:rgba(242,240,235,0.85);">Started ML specialization — summer focus</span>
+            </div>
+            <div data-reveal="off" style="display:flex; gap:24px; padding:16px 0; border-bottom:1px solid rgba(255,255,255,0.08); align-items:baseline;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.08em; color:rgba(242,240,235,0.35); width:96px; flex-shrink:0;">2026.06</span>
+              <span style="font-size:15px; color:rgba(242,240,235,0.85);">Avalara tech talk — "Building AI Agents with Skills", Pune</span>
+            </div>
+            <div data-reveal="off" style="display:flex; gap:24px; padding:16px 0; border-bottom:1px solid rgba(255,255,255,0.08); align-items:baseline;">
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.08em; color:#FFB000; width:96px; flex-shrink:0;">NOW</span>
+              <span style="font-size:15px; color:#F2F0EB;">BAH 2026 submission phase (team lead) + Flipkart GRID 8.0 active</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:16px;">// OFF-DUTY — FIELD OPS</div>
+          <p style="margin:0 0 20px; font-size:15px; line-height:1.7; color:rgba(242,240,235,0.55);">Wildlife photography in the sanctuaries around Bengaluru. Move your cursor across the frame to scan. (Also: tennis — used to compete, still play.)</p>
+          <div onMouseMove="{{ spotMove }}" onMouseLeave="{{ spotOff }}" style="position:relative; border:1px solid rgba(255,255,255,0.1); overflow:hidden;">
+            <x-import component-from-global-scope="image-slot" from="./image-slot.js" id="wildlife-shot" shape="rect" placeholder="Drop a wildlife shot here" style="width:100%; height:400px; display:block;" hint-size="100%,400px"></x-import>
+            <div aria-hidden="true" style="{{ spotStyle }}"></div>
+            <div style="position:absolute; bottom:12px; left:14px; pointer-events:none; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.14em; color:rgba(242,240,235,0.6);">CAM.01 // SPOTLIGHT SCAN ACTIVE</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </sc-if>
+
+  <!-- ============ PAGE: TRANSMIT ============ -->
+  <sc-if value="{{ isTransmit }}" hint-placeholder-val="{{ false }}">
+    <section data-screen-label="Transmit — Contact" style="padding:140px 28px 120px; min-height:100vh; min-height:100dvh;">
+      <div style="max-width:860px; margin:0 auto; animation:fadeUp 0.4s ease both;">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:rgba(242,240,235,0.35); margin-bottom:12px;">03 // TRANSMIT</div>
+        <h1 style="margin:0 0 48px; font-size:clamp(34px,5vw,64px); font-weight:600; letter-spacing:-0.025em;">Open a channel</h1>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:48px;">
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:20px;">// DIRECT CHANNELS</div>
+            <div style="display:flex; flex-direction:column; border-top:1px solid rgba(255,255,255,0.08);">
+              <a href="mailto:ykedarvijay@gmail.com" style="display:flex; justify-content:space-between; align-items:center; gap:16px; padding:18px 4px; border-bottom:1px solid rgba(255,255,255,0.08); text-decoration:none; color:#F2F0EB; transition:background 0.2s;" style-hover="background:rgba(255,176,0,0.05);">
+                <span style="font-family:'JetBrains Mono',monospace; font-size:13px; letter-spacing:0.06em;">CH.01 — EMAIL</span>
+                <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:rgba(242,240,235,0.5);">ykedarvijay@gmail.com ↗</span>
+              </a>
+              <a href="https://www.linkedin.com/in/kedar-vijay-a8b966326/" target="_blank" rel="noopener" style="display:flex; justify-content:space-between; align-items:center; gap:16px; padding:18px 4px; border-bottom:1px solid rgba(255,255,255,0.08); text-decoration:none; color:#F2F0EB; transition:background 0.2s;" style-hover="background:rgba(255,176,0,0.05);">
+                <span style="font-family:'JetBrains Mono',monospace; font-size:13px; letter-spacing:0.06em;">CH.02 — LINKEDIN</span>
+                <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:rgba(242,240,235,0.5);">kedar-vijay ↗</span>
+              </a>
+              <a href="https://github.com/Hopper543" target="_blank" rel="noopener" style="display:flex; justify-content:space-between; align-items:center; gap:16px; padding:18px 4px; border-bottom:1px solid rgba(255,255,255,0.08); text-decoration:none; color:#F2F0EB; transition:background 0.2s;" style-hover="background:rgba(255,176,0,0.05);">
+                <span style="font-family:'JetBrains Mono',monospace; font-size:13px; letter-spacing:0.06em;">CH.03 — GITHUB</span>
+                <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:rgba(242,240,235,0.5);">Hopper543 ↗</span>
+              </a>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.18em; color:#FFB000; margin-bottom:20px;">// SEND TRANSMISSION</div>
+            <div style="border:1px solid rgba(255,255,255,0.09); background:rgba(15,17,20,0.7); padding:26px; display:flex; flex-direction:column; gap:16px;">
+              <label style="display:flex; flex-direction:column; gap:6px;">
+                <span style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.16em; color:rgba(242,240,235,0.35);">CALLSIGN</span>
+                <input type="text" placeholder="Your name" style="background:rgba(10,11,13,0.8); border:1px solid rgba(255,255,255,0.12); color:#F2F0EB; font-family:'JetBrains Mono',monospace; font-size:13px; padding:12px 14px; outline:none;" style-focus="border-color:#FFB000;">
+              </label>
+              <label style="display:flex; flex-direction:column; gap:6px;">
+                <span style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.16em; color:rgba(242,240,235,0.35);">FREQUENCY</span>
+                <input type="email" placeholder="your@email.com" style="background:rgba(10,11,13,0.8); border:1px solid rgba(255,255,255,0.12); color:#F2F0EB; font-family:'JetBrains Mono',monospace; font-size:13px; padding:12px 14px; outline:none;" style-focus="border-color:#FFB000;">
+              </label>
+              <label style="display:flex; flex-direction:column; gap:6px;">
+                <span style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.16em; color:rgba(242,240,235,0.35);">MESSAGE</span>
+                <textarea rows="5" placeholder="Transmission content…" style="background:rgba(10,11,13,0.8); border:1px solid rgba(255,255,255,0.12); color:#F2F0EB; font-family:'JetBrains Mono',monospace; font-size:13px; padding:12px 14px; outline:none; resize:vertical;" style-focus="border-color:#FFB000;"></textarea>
+              </label>
+              <button onClick="{{ sendTransmission }}" style="background:#FFB000; border:none; cursor:pointer; color:#0A0B0D; font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; letter-spacing:0.12em; padding:14px; transition:background 0.2s;" style-hover="background:#FFC940;">SEND TRANSMISSION →</button>
+              <div role="status" style="display:flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.1em; color:rgba(242,240,235,0.45);">
+                <span style="width:6px; height:6px; border-radius:50%; background:#FFB000; animation:dotPulse 2.2s ease-in-out infinite;"></span>
+                <span>{{ txStatus }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </sc-if>
+
+  </main>
+
+  <!-- SIGNAL STRIP FOOTER -->
+  <footer style="position:relative; z-index:1; background:rgba(10,11,13,0.7); border-top:1px solid rgba(255,255,255,0.07); padding:16px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.08em; color:rgba(242,240,235,0.35);">
+    <span>{{ utc }}</span>
+    <span style="color:rgba(242,240,235,0.5);">{{ footerMsg }}</span>
+    <span style="display:flex; gap:18px;">
+      <a href="https://github.com/Hopper543" target="_blank" rel="noopener" style="color:rgba(242,240,235,0.45); text-decoration:none;" style-hover="color:#FFB000;">GITHUB</a>
+      <a href="https://www.linkedin.com/in/kedar-vijay-a8b966326/" target="_blank" rel="noopener" style="color:rgba(242,240,235,0.45); text-decoration:none;" style-hover="color:#FFB000;">LINKEDIN</a>
+      <a href="mailto:ykedarvijay@gmail.com" style="color:rgba(242,240,235,0.45); text-decoration:none;" style-hover="color:#FFB000;">EMAIL</a>
+    </span>
+  </footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{
+  &quot;bootSequence&quot;: { &quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Behavior&quot; },
+  &quot;gridTexture&quot;: { &quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Behavior&quot; },
+  &quot;statusLabel&quot;: { &quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;SYSTEMS NOMINAL&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Copy&quot; }
+}">
+class Component extends DCLogic {
+  state = {
+    launching: false,
+    launchFading: false,
+    launchRocket: false,
+    launchLift: false,
+    heroVisible: true,
+    countdownText: '',
+    rocketY: 0,
+    bootLines: [],
+    page: 'home',
+    slug: null,
+    clock: '--:--:--',
+    utc: 'UTC --:--:--',
+    scrolled: false,
+    tagline: '',
+    reposText: '0',
+    solvedText: '0',
+    ghSub: 'GITHUB // ACQUIRING…',
+    lcSub: 'LEETCODE // ACQUIRING…',
+    commitMsg: 'ACQUIRING…',
+    commitDate: '—',
+    footerIdx: 0,
+    txStatus: 'AWAITING TRANSMISSION',
+    spot: { x: -9999, y: -9999, on: false },
+    winW: typeof window !== 'undefined' ? window.innerWidth : 1200,
+    menuOpen: false,
+  };
+
+  SCRAMBLE_CHARS = '!<>-_\\/[]{}=+*^?#@%&';
+  TAGLINE = 'BUILDING INTELLIGENT SYSTEMS // ML ENGINEER AT HEART';
+  FOOTER_MSGS = [
+    'ACTIVE: BAH 2026 — TEMPORAL FRAME INTERPOLATION',
+    'PARALLEL OP: FLIPKART GRID 8.0',
+    'STATUS: ML SPECIALIZATION IN PROGRESS',
+  ];
+
+  componentDidMount() {
+    this._timers = [];
+    this._rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // clock
+    const tick = () => {
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, '0');
+      this.setState({
+        clock: p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + ' IST',
+        utc: d.getUTCFullYear() + '.' + p(d.getUTCMonth() + 1) + '.' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()) + ' UTC',
+      });
+    };
+    tick();
+    this._timers.push(setInterval(tick, 1000));
+
+    // footer rotation
+    this._timers.push(setInterval(() => {
+      this.setState((s) => ({ footerIdx: (s.footerIdx + 1) % this.FOOTER_MSGS.length }));
+    }, 4000));
+
+    // scroll state
+    this._onScroll = () => {
+      const sc = window.scrollY > 40;
+      if (sc !== this.state.scrolled) this.setState({ scrolled: sc });
+      this.updateRocket();
+    };
+    window.addEventListener('scroll', this._onScroll, { passive: true });
+
+    // responsive
+    this._onResize = () => {
+      if (window.innerWidth !== this.state.winW) this.setState({ winW: window.innerWidth });
+      this.updateRocket();
+    };
+    window.addEventListener('resize', this._onResize, { passive: true });
+
+    // boot sequence
+    const wantBoot = (this.props.bootSequence ?? true) && !this._rm;
+    let bootDone = false;
+    try { bootDone = sessionStorage.getItem('mc_launch_done') === '1'; } catch (e) {}
+    if (wantBoot && !bootDone) {
+      this.runLaunch();
+    } else {
+      this.revealTagline(300);
+    }
+    setTimeout(() => this.updateRocket(), 150);
+
+    this.fetchStats();
+    setTimeout(() => this.scanReveals(), 120);
+  }
+
+  // --- scroll-triggered staggered reveals ---
+  scanReveals() {
+    const els = Array.from(document.querySelectorAll('[data-reveal="off"]'));
+    if (!els.length) return;
+    if (this._rm || !('IntersectionObserver' in window)) {
+      els.forEach((el) => el.setAttribute('data-reveal', 'on'));
+      return;
+    }
+    if (!this._io) {
+      this._io = new IntersectionObserver((entries) => {
+        const vis = entries.filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        vis.forEach((e, i) => {
+          this._io.unobserve(e.target);
+          setTimeout(() => e.target.setAttribute('data-reveal', 'on'), i * 90);
+        });
+      }, { threshold: 0.12 });
+    }
+    els.forEach((el) => this._io.observe(el));
+  }
+
+  componentWillUnmount() {
+    (this._timers || []).forEach(clearInterval);
+    window.removeEventListener('scroll', this._onScroll);
+    window.removeEventListener('resize', this._onResize);
+    if (this._io) this._io.disconnect();
+    if (this._starRaf) cancelAnimationFrame(this._starRaf);
+    if (this._onStarResize) window.removeEventListener('resize', this._onStarResize);
+  }
+
+  // --- launch sequence ---
+  runLaunch() {
+    this.setState({ launching: true, launchFading: false, launchRocket: false, launchLift: false, heroVisible: false, bootLines: [], countdownText: '' });
+    const lines = [
+      'INITIALIZING TELEMETRY ......... OK',
+      'LOADING MISSION ARCHIVE ........ OK',
+      'ESTABLISHING UPLINK ............ OK',
+      'LAUNCH SYSTEMS ARMED',
+    ];
+    let i = 0;
+    const next = () => {
+      if (i >= lines.length) { this.startCountdown(); return; }
+      const idx = i;
+      const text = lines[idx];
+      this.setState((s) => ({ bootLines: [...s.bootLines, ''] }));
+      this.scrambleInto(text, 220, (out) => {
+        this.setState((s) => {
+          const bl = s.bootLines.slice();
+          bl[idx] = out;
+          return { bootLines: bl };
+        });
+      }, () => { i++; next(); });
+    };
+    next();
+  }
+
+  startCountdown() {
+    const seq = ['5', '4', '3', '2', '1', 'IGNITION'];
+    let i = 0;
+    const step = () => {
+      this.setState({ countdownText: seq[i] });
+      if (seq[i] === 'IGNITION') {
+        setTimeout(() => this.setState({ launchRocket: true }), 500);
+        setTimeout(() => this.setState({ launchLift: true }), 880);
+        setTimeout(() => { this.setState({ heroVisible: true }); this._warpStart = performance.now(); }, 1950);
+        setTimeout(() => this.setState({ launchFading: true }), 2000);
+        setTimeout(() => this.endLaunch(), 2850);
+        return;
+      }
+      i++;
+      setTimeout(step, 440);
+    };
+    step();
+  }
+
+  endLaunch() {
+    try { sessionStorage.setItem('mc_launch_done', '1'); } catch (e) {}
+    this.setState({ launching: false, heroVisible: true });
+    this.revealTagline(500);
+    this.updateRocket();
+    setTimeout(() => this.scanReveals(), 150);
+  }
+
+  // --- starfield ---
+  initStars(canvas) {
+    if (!canvas || this._starCanvas === canvas) return;
+    this._starCanvas = canvas;
+    const ctx = canvas.getContext('2d');
+    const make = () => {
+      const w = canvas.width = window.innerWidth;
+      const h = canvas.height = window.innerHeight;
+      const layers = [
+        { count: 90, size: 0.8, speed: 0.03, alpha: 0.3 },
+        { count: 60, size: 1.3, speed: 0.07, alpha: 0.5 },
+        { count: 34, size: 2.0, speed: 0.13, alpha: 0.75 },
+      ];
+      this._stars = [];
+      layers.forEach((L) => {
+        for (let k = 0; k < L.count; k++) {
+          this._stars.push({
+            x: Math.random() * w, y: Math.random() * h,
+            r: L.size * (0.6 + Math.random() * 0.7),
+            s: L.speed * (0.7 + Math.random() * 0.6),
+            base: L.alpha * (0.7 + Math.random() * 0.4),
+            tw: 2 + Math.random() * 3,
+            ph: Math.random() * Math.PI * 2,
+            twinkles: Math.random() < 0.4,
+          });
+        }
+      });
+    };
+    make();
+    this._onStarResize = make;
+    window.addEventListener('resize', make, { passive: true });
+    const draw = (now) => {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#F2F0EB';
+      let wf = 0;
+      if (this._warpStart && !this._rm) {
+        const wt = (now - this._warpStart) / 2000;
+        if (wt < 1) wf = (1 - wt) * (1 - wt);
+        else this._warpStart = null;
+      }
+      for (const st of this._stars) {
+        if (!this._rm) {
+          st.x += st.s;
+          if (st.x > w + 3) st.x = -3;
+          if (wf > 0) {
+            st.y += wf * (st.s * 95 + 1.5);
+            if (st.y > h + 5) st.y -= (h + 10);
+          }
+        }
+        let o = st.base;
+        if (!this._rm && st.twinkles && wf === 0) {
+          o = st.base * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin((now / 1000) * (Math.PI * 2 / st.tw) + st.ph)));
+        }
+        ctx.globalAlpha = o;
+        if (wf > 0.04) {
+          const len = wf * (st.s * 170 + 6);
+          ctx.fillRect(st.x - st.r / 2, st.y - len, st.r, len + st.r);
+        } else {
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, st.r, 0, 6.2832);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      if (!this._rm) this._starRaf = requestAnimationFrame(draw);
+    };
+    this._starRaf = requestAnimationFrame(draw);
+  }
+
+  // --- rocket progress ---
+  updateRocket() {
+    if (this.state.launching) return;
+    const idxMap = { home: 0, missions: 1, detail: 2, crew: 3, transmit: 4 };
+    const idx = idxMap[this.state.page] ?? 0;
+    const doc = document.documentElement;
+    const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+    const frac = Math.max(0, Math.min(1, window.scrollY / max));
+    const vh = window.innerHeight;
+    let progress = (idx + frac) / 5;
+    if (this.state.page === 'transmit' && frac > 0.55) progress = 1.3;
+    const y = 170 + progress * (vh + 260);
+    if (Math.abs(y - this.state.rocketY) > 2) this.setState({ rocketY: y });
+  }
+
+  // generic left-to-right scramble
+  scrambleInto(text, dur, onFrame, onDone) {
+    if (this._rm) { onFrame(text); if (onDone) onDone(); return; }
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / dur);
+      const solid = Math.floor(t * text.length);
+      let out = text.slice(0, solid);
+      for (let j = solid; j < text.length; j++) {
+        out += text[j] === ' ' ? ' ' : this.SCRAMBLE_CHARS[Math.floor(Math.random() * this.SCRAMBLE_CHARS.length)];
+      }
+      onFrame(out);
+      if (t < 1) requestAnimationFrame(step);
+      else { onFrame(text); if (onDone) onDone(); }
+    };
+    requestAnimationFrame(step);
+  }
+
+  revealTagline(delay) {
+    setTimeout(() => {
+      this.scrambleInto(this.TAGLINE, 900, (out) => this.setState({ tagline: out }));
+    }, delay);
+  }
+
+  // --- count-up ---
+  countUp(key, target, dur) {
+    if (this._rm) { this.setState({ [key]: String(target) }); return; }
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      this.setState({ [key]: String(Math.round(eased * target)) });
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  // --- live stats ---
+  fetchStats() {
+    fetch('https://api.github.com/users/Hopper543')
+      .then((r) => r.json())
+      .then((d) => {
+        if (typeof d.public_repos !== 'number') throw new Error('bad');
+        this.setState({ ghSub: 'GITHUB // PUBLIC — LIVE' });
+        this.countUp('reposText', d.public_repos, 1200);
+      })
+      .catch(() => this.setState({ reposText: '—', ghSub: 'GITHUB // UPLINK FAILED' }));
+
+    fetch('https://api.github.com/users/Hopper543/events/public')
+      .then((r) => r.json())
+      .then((evs) => {
+        const push = (evs || []).find((e) => e.type === 'PushEvent' && e.payload && e.payload.commits && e.payload.commits.length);
+        if (!push) throw new Error('none');
+        const c = push.payload.commits[push.payload.commits.length - 1];
+        let msg = (c.message || '').split('\n')[0];
+        if (msg.length > 52) msg = msg.slice(0, 52) + '…';
+        const d = new Date(push.created_at);
+        const p = (n) => String(n).padStart(2, '0');
+        this.setState({
+          commitMsg: '"' + msg + '"',
+          commitDate: d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' — LIVE',
+        });
+      })
+      .catch(() => this.setState({ commitMsg: '—', commitDate: 'NO RECENT PUSH SIGNAL' }));
+
+    fetch('https://leetcode-stats-api.herokuapp.com/Hopper543')
+      .then((r) => r.json())
+      .then((d) => {
+        if (typeof d.totalSolved !== 'number') throw new Error('bad');
+        this.setState({ lcSub: 'LEETCODE // LIVE' });
+        this.countUp('solvedText', d.totalSolved, 1200);
+      })
+      .catch(() => {
+        fetch('https://alfa-leetcode-api.onrender.com/Hopper543/solved')
+          .then((r) => r.json())
+          .then((d) => {
+            const n = d.solvedProblem ?? d.totalSolved;
+            if (typeof n !== 'number') throw new Error('bad');
+            this.setState({ lcSub: 'LEETCODE // LIVE' });
+            this.countUp('solvedText', n, 1200);
+          })
+          .catch(() => this.setState({ solvedText: '—', lcSub: 'LEETCODE // UPLINK FAILED' }));
+      });
+  }
+
+  // --- nav ---
+  go(page, slug) {
+    this.setState({ page, slug: slug || null, menuOpen: false, spot: { x: -9999, y: -9999, on: false } });
+    window.scrollTo(0, 0);
+    setTimeout(() => { this.scanReveals(); this.updateRocket(); }, 80);
+  }
+
+  // --- transmit ---
+  send() {
+    if (this._sending) return;
+    this._sending = true;
+    this.setState({ txStatus: 'TRANSMITTING…' });
+    this.scrambleInto('TRANSMISSION RECEIVED — WILL RESPOND ON THIS CHANNEL', 700, (out) => this.setState({ txStatus: out }), () => { this._sending = false; });
+  }
+
+  // --- spotlight ---
+  spotMove(e) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    this.setState({ spot: { x: e.clientX - rect.left, y: e.clientY - rect.top, on: true } });
+  }
+
+  renderVals() {
+    const s = this.state;
+    const spotBase = 'position:absolute; inset:0; pointer-events:none; transition:opacity 0.3s;';
+    let spotStyle;
+    if (this._rm) {
+      spotStyle = spotBase + ' opacity:0;';
+    } else if (s.spot.on) {
+      spotStyle = spotBase + ' background:radial-gradient(circle 150px at ' + s.spot.x + 'px ' + s.spot.y + 'px, rgba(10,11,13,0) 0%, rgba(10,11,13,0.1) 40%, rgba(10,11,13,0.94) 75%);';
+    } else {
+      spotStyle = spotBase + ' background:rgba(10,11,13,0.94);';
+    }
+
+    const rocketScale = s.winW < 768 ? 0.62 : 1;
+    const rocketY = s.launching ? -280 : s.rocketY;
+    const rocketStyle = 'position:fixed; left:50%; bottom:-160px; z-index:15; pointer-events:none;' +
+      ' transform:translate(-50%, ' + (-rocketY) + 'px) scale(' + rocketScale + ');' +
+      ' transition:transform 1.6s cubic-bezier(0.22,1,0.36,1);' +
+      ' filter:drop-shadow(0 0 10px rgba(255,176,0,0.35));';
+    const launchOverlayStyle = 'position:fixed; inset:0; z-index:9998; background:#0A0B0D; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px; overflow:hidden;' +
+      ' transition:opacity 0.8s ease; opacity:' + (s.launchFading ? 0 : 1) + ';' +
+      (s.launchRocket && !s.launchFading ? ' animation:shake 0.18s linear 5;' : '');
+
+    return {
+      starRef: (el) => this.initStars(el),
+      rocketStyle,
+      launching: s.launching,
+      launchOverlayStyle,
+      countdownText: s.countdownText,
+      launchRocketY: s.launchLift ? '-140vh' : '0px',
+      launchRocketOn: s.launchRocket,
+
+      heroVisible: s.heroVisible,
+      bootLines: s.bootLines,
+      isHome: s.page === 'home',
+      isMissions: s.page === 'missions',
+      isBah: s.page === 'detail' && s.slug === 'bah',
+      isAging: s.page === 'detail' && s.slug === 'aging',
+      isFarm: s.page === 'detail' && s.slug === 'farm',
+      isCrew: s.page === 'crew',
+      isTransmit: s.page === 'transmit',
+      goHome: () => this.go('home'),
+      goMissions: () => this.go('missions'),
+      goCrew: () => this.go('crew'),
+      goTransmit: () => this.go('transmit'),
+      openBah: () => this.go('detail', 'bah'),
+      openAging: () => this.go('detail', 'aging'),
+      openFarm: () => this.go('detail', 'farm'),
+      clock: s.clock,
+      utc: s.utc,
+      navBgOpacity: s.scrolled || s.menuOpen ? 1 : 0,
+      isDesktop: s.winW >= 768,
+      isMobile: s.winW < 768,
+      menuOpen: s.menuOpen,
+      menuLabel: s.menuOpen ? 'CLOSE ✕' : 'MENU ≡',
+      menuRows: s.menuOpen ? '1fr' : '0fr',
+      menuBorder: s.menuOpen ? '1px solid rgba(255,255,255,0.08)' : '1px solid transparent',
+      toggleMenu: () => this.setState((st) => ({ menuOpen: !st.menuOpen })),
+      statusLabel: this.props.statusLabel ?? 'SYSTEMS NOMINAL',
+      showTexture: this.props.gridTexture ?? true,
+      tagline: s.tagline,
+      reposText: s.reposText,
+      solvedText: s.solvedText,
+      ghSub: s.ghSub,
+      lcSub: s.lcSub,
+      commitMsg: s.commitMsg,
+      commitDate: s.commitDate,
+      footerMsg: this.FOOTER_MSGS[s.footerIdx],
+      txStatus: s.txStatus,
+      sendTransmission: () => this.send(),
+      spotMove: (e) => this.spotMove(e),
+      spotOff: () => this.setState({ spot: { x: -9999, y: -9999, on: false } }),
+      spotStyle,
+    };
+  }
+}
+</script>
+</body>
+</html>
