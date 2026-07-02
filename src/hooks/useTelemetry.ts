@@ -61,22 +61,45 @@ export function useTelemetry(): Telemetry {
       })
       .catch(() => patch({ commitMsg: '—', commitDate: 'NO RECENT PUSH SIGNAL' }))
 
-    const leetcodeFail = () =>
-      patch({ solved: '—', lcSub: 'LEETCODE // UPLINK FAILED' })
+    // Community LeetCode APIs come and go — try each in order and remember
+    // a success for the session so navigation doesn't re-hit rate limits.
     const applySolved = (n: unknown) => {
       if (typeof n !== 'number') throw new Error('bad payload')
+      try {
+        sessionStorage.setItem('mc_lc_solved', String(n))
+      } catch {
+        /* private browsing */
+      }
       patch({ lcSub: 'LEETCODE // LIVE' })
       cancels.push(countUp(n, 1200, (v) => patch({ solved: v })))
     }
-    fetch(`https://leetcode-stats-api.herokuapp.com/${GH_USER}`)
-      .then((r) => r.json())
-      .then((d) => applySolved(d.totalSolved))
-      .catch(() =>
-        fetch(`https://alfa-leetcode-api.onrender.com/${GH_USER}/solved`)
-          .then((r) => r.json())
-          .then((d) => applySolved(d.solvedProblem ?? d.totalSolved))
-          .catch(leetcodeFail),
-      )
+    const lcSources: Array<{ url: string; pick: (d: any) => unknown }> = [
+      { url: `https://leetcode-api-faisalshohag.vercel.app/${GH_USER}`, pick: (d) => d.totalSolved },
+      { url: `https://leetcode-stats-api.herokuapp.com/${GH_USER}`, pick: (d) => d.totalSolved },
+      { url: `https://alfa-leetcode-api.onrender.com/${GH_USER}/solved`, pick: (d) => d.solvedProblem ?? d.totalSolved },
+    ]
+    ;(async () => {
+      let cached: string | null = null
+      try {
+        cached = sessionStorage.getItem('mc_lc_solved')
+      } catch {
+        /* private browsing */
+      }
+      if (cached !== null) {
+        applySolved(Number(cached))
+        return
+      }
+      for (const src of lcSources) {
+        try {
+          const d = await (await fetch(src.url)).json()
+          applySolved(src.pick(d))
+          return
+        } catch {
+          /* try next source */
+        }
+      }
+      patch({ solved: '—', lcSub: 'LEETCODE // UPLINK FAILED' })
+    })()
 
     return () => {
       alive = false
